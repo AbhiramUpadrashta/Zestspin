@@ -1,0 +1,54 @@
+name: Build & Release Zestspin
+on:
+  push:
+    branches: [main]
+    paths: ["Sources/**", "Resources/**", "build.sh", "release.txt", ".github/workflows/build.yml"]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: build, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - name: Build
+        run: |
+          set -o pipefail
+          bash build.sh 2>&1 | tee build.log || { grep -E "error:" build.log | sed 's#.*/Sources/ZS/##' | sort -u | head -45 | while IFS= read -r l; do echo "::error::$l"; done; exit 1; }
+      - name: Package
+        run: |
+          cd build && ditto -c -k --sequesterRsrc --keepParent "Zestspin.app" Zestspin.zip
+          hdiutil create -volname "Zestspin" -srcfolder "Zestspin.app" -ov -format UDZO Zestspin.dmg >/dev/null
+          shasum -a 256 Zestspin.zip > Zestspin.zip.sha256
+      - name: Should release?
+        id: rel
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "go=false" >> "$GITHUB_OUTPUT"; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Sign update
+        if: steps.rel.outputs.go == 'true'
+        env: { KEY: "${{ secrets.UPDATE_SIGNING_KEY }}" }
+        run: |
+          python3 -m venv /tmp/v && /tmp/v/bin/pip install -q cryptography
+          /tmp/v/bin/python - <<'PY'
+          import base64, os
+          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+          k = Ed25519PrivateKey.from_private_bytes(base64.b64decode(os.environ["KEY"]))
+          d = open("build/Zestspin.zip", "rb").read()
+          sig = base64.b64encode(k.sign(d)).decode() + "\n"
+          open("build/Zestspin.zip.sig", "w").write(sig)
+          PY
+      - name: Publish release
+        if: steps.rel.outputs.go == 'true'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=${{ steps.rel.outputs.version }}
+          gh release create "v$V" build/Zestspin.zip build/Zestspin.zip.sig build/Zestspin.zip.sha256 build/Zestspin.dmg \
+            --title "Zestspin $V" --latest --notes "Zestspin $V — your vintage desktop turntable. By Mr Zestaro & Co.
+
+          **Install:** download Zestspin.dmg, drag Zestspin to Applications, then right-click → Open the first time.
+
+          Website: https://zestaro.foo.ng/Zestspin/"

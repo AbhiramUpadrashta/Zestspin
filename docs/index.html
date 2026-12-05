@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zestspin — a vintage turntable for your Mac desktop · Mr Zestaro &amp; Co</title>
+<meta name="description" content="Zestspin puts a vintage record player on your Mac desktop. Drop the tonearm to play, lift it to pause. Works with Apple Music, Spotify and JioSaavn. Album-coloured light, walnut, midnight, pearl and glass decks. Free, by Mr Zestaro & Co.">
+<link rel="canonical" href="https://zestaro.foo.ng/Zestspin/">
+<meta property="og:title" content="Zestspin — drop the needle on your Mac"><meta property="og:image" content="https://zestaro.foo.ng/Zestspin/icon-512.png"><meta property="og:url" content="https://zestaro.foo.ng/Zestspin/">
+<meta name="theme-color" content="#1a0f08">
+<link rel="icon" href="icon-180.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#120b06;--bg2:#1c120a;--ink:#fbf2e2;--mute:#cdb79a;--line:#ffffff1a;--lemon:#ffe14d;--lime:#c6f432;--green:#1fae5b;--tint:#ffb547}
+*{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth}
+body{font-family:Outfit,system-ui,sans-serif;background:radial-gradient(80% 60% at 70% 0%,#3b2210 0%,var(--bg) 60%);background-color:var(--bg);color:var(--ink);overflow-x:hidden;line-height:1.6}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);background:#120b06b3;border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:16px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-family:Fraunces,serif;font-weight:800;font-size:21px}.brand img{width:34px;height:34px}
+nav .sp{flex:1}nav a.l{color:var(--mute);font-size:14.5px}
+.btn{display:inline-flex;align-items:center;gap:9px;padding:13px 24px;border-radius:999px;font-weight:700;color:#1a1206;background:linear-gradient(110deg,var(--lemon),var(--lime) 60%,#7fe36b);box-shadow:0 14px 34px -12px #c6f432aa,inset 0 1px 0 #fff9;transition:.25s}
+.btn:hover{transform:translateY(-2px)}.btn.ghost{background:#ffffff10;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}.btn.sm{padding:8px 16px;font-size:14px}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;padding:70px 0 40px}
+h1{font-family:Fraunces,serif;font-size:clamp(46px,7vw,88px);line-height:.95;letter-spacing:-.02em}
+h1 em{font-style:normal;background:linear-gradient(100deg,var(--lemon),var(--lime) 55%,var(--green));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--mute);font-size:19px;max-width:520px;margin-top:18px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}.req{color:var(--mute);font-size:13.5px;margin-top:12px}
+/* the turntable */
+.tt{--w:min(520px,88vw);width:var(--w);aspect-ratio:1/.86;position:relative;margin:0 auto;border-radius:calc(var(--w)*.07);background:linear-gradient(180deg,#7a4826,#3a2010);box-shadow:0 40px 80px -30px #000,inset 0 1px 0 #ffffff33,0 0 0 2px #e7c07a55;overflow:visible;transition:background .5s}
+.tt::before{content:"";position:absolute;inset:0;border-radius:inherit;opacity:.25;background:repeating-linear-gradient(176deg,#0000 0 9px,#00000055 9px 11px,#0000 11px 23px);mix-blend-mode:multiply}
+.tt[data-deck=midnight]{background:linear-gradient(180deg,#1d1d1d,#050505);box-shadow:0 40px 80px -30px #000,inset 0 1px 0 #ffffff22,0 0 0 2px #ffffff22}
+.tt[data-deck=pearl]{background:linear-gradient(180deg,#fbf8ef,#ddd6c6);box-shadow:0 40px 80px -30px #000,0 0 0 2px #c8b58f}
+.tt[data-deck=glass]{background:linear-gradient(160deg,#ffffff38,#ffffff10);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 40px 80px -30px #000,inset 0 1px 0 #fff9,0 0 0 1px #ffffffaa}
+.tt[data-deck=midnight]::before,.tt[data-deck=pearl]::before,.tt[data-deck=glass]::before{opacity:0}
+.glow{position:absolute;left:8%;top:6%;width:68%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--tint) 0,transparent 68%);opacity:.15;filter:blur(20px);transition:opacity 1s}
+.playing .glow{opacity:.65}
+.platter{position:absolute;left:9%;top:7%;width:66%;aspect-ratio:1;border-radius:50%;background:linear-gradient(#555,#151515);box-shadow:0 10px 20px #0008}
+.disc{position:absolute;inset:2%;border-radius:50%;background:repeating-radial-gradient(circle,#0a0a0a 0 2px,#1b1b1b 2px 3px),radial-gradient(circle,#222,#000);animation:spin 1.8s linear infinite;animation-play-state:paused}
+.playing .disc{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+.disc::after{content:"";position:absolute;inset:32%;border-radius:50%;background:conic-gradient(from 0deg,#fff6a0,#ffe14d,#f2b705,#ffe14d,#fff6a0);box-shadow:inset 0 0 0 3px #0005}
+.disc i{position:absolute;left:50%;top:50%;width:3.5%;aspect-ratio:1;border-radius:50%;background:#ddd;transform:translate(-50%,-50%);z-index:2}
+.sheen{position:absolute;left:9%;top:7%;width:66%;aspect-ratio:1;border-radius:50%;background:conic-gradient(transparent 0 20deg,#ffffff22 45deg,transparent 80deg 200deg,#ffffff18 225deg,transparent 260deg);pointer-events:none}
+.pivot{position:absolute;right:6%;top:6%;width:13%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 30% 30%,#eee,#555);box-shadow:0 4px 10px #0008,0 0 0 2px #e7c07a88}
+.arm{position:absolute;right:12.4%;top:12.5%;width:3%;height:66%;transform-origin:50% 0;transform:rotate(-4deg);transition:transform 1s cubic-bezier(.3,1.4,.5,1);cursor:grab;z-index:3}
+.arm::before{content:"";position:absolute;left:30%;width:40%;top:0;height:88%;border-radius:9px;background:linear-gradient(90deg,#f4f4f4,#8b8b8b,#e6e6e6);box-shadow:4px 6px 8px #0007}
+.arm::after{content:"";position:absolute;left:-60%;bottom:0;width:220%;height:14%;border-radius:6px;background:linear-gradient(#ddd,#888);transform:rotate(24deg);box-shadow:3px 6px 10px #0008}
+.playing .arm{transform:rotate(25deg)}
+.hint{position:absolute;left:0;right:0;bottom:-46px;text-align:center;color:var(--mute);font-size:14px}
+.info{position:absolute;left:7%;right:7%;bottom:5%;display:flex;align-items:center;gap:12px;color:#fbe9cc}
+.tt[data-deck=pearl] .info{color:#2b1d0d}
+.led{width:10px;height:10px;border-radius:50%;background:#6665;transition:.4s}.playing .led{background:var(--lime);box-shadow:0 0 12px var(--lime)}
+.info b{font-family:Fraunces,serif;font-size:clamp(14px,2vw,18px)}.info small{display:block;opacity:.7;font-size:12px}
+.rpm{position:absolute;left:5%;top:4%;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;border:1px solid currentColor;color:#e7c07a}
+section{padding:100px 0 0}
+.eyebrow{font-size:12.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--lime)}
+h2{font-family:Fraunces,serif;font-size:clamp(32px,4.6vw,54px);line-height:1.05;margin-top:10px}
+.sub{color:var(--mute);font-size:18px;max-width:640px;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:34px}
+.card{padding:24px;border-radius:22px;background:linear-gradient(160deg,#ffffff10,#ffffff05);border:1px solid var(--line);transition:.3s}
+.card:hover{transform:translateY(-4px);border-color:#e7c07a55}
+.card .ic{font-size:26px}.card h3{font-family:Fraunces,serif;font-size:21px;margin-top:10px}.card p{color:var(--mute);font-size:15px;margin-top:6px}
+.decks{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.decks button{font:inherit;font-weight:600;padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:#ffffff0d;color:var(--ink);cursor:pointer}
+.decks button.on{background:linear-gradient(110deg,var(--lemon),var(--lime));color:#1a1206;border-color:transparent}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:50px;align-items:center}
+.apps{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}.apps span{padding:10px 16px;border-radius:14px;background:#ffffff0d;border:1px solid var(--line);font-weight:600}
+.final{margin:110px 0 80px;padding:56px 30px;border-radius:32px;text-align:center;background:radial-gradient(60% 120% at 50% 0%,#ffe14d33,transparent),linear-gradient(160deg,#ffffff10,#ffffff04);border:1px solid var(--line)}
+footer{border-top:1px solid var(--line);padding:26px 0;color:var(--mute);font-size:13.5px}footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}footer .sp{flex:1}
+.pby{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:#ffffff0d;border:1px solid var(--line)}.pby img{width:20px;height:20px}
+.rv{opacity:0;transform:translateY(24px);transition:opacity .8s,transform .8s}.rv.in{opacity:1;transform:none}
+@media(max-width:900px){.hero,.split{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}nav a.l{display:none}}
+@media(max-width:560px){.grid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><a class="brand" href="./"><img src="icon-180.png" alt="">Zestspin</a><span class="sp"></span><a class="l" href="#features">Features</a><a class="l" href="#decks">Decks</a><a class="l" href="#music">Music apps</a><a class="btn sm" href="https://github.com/AbhiramUpadrashta/Zestspin/releases/latest/download/Zestspin.dmg">Download</a></div></nav>
+<main class="wrap">
+<div class="hero">
+  <div class="rv">
+    <span class="eyebrow">Free for Mac · by Mr Zestaro &amp; Co</span>
+    <h1>Drop the needle.<br><em>Feel the music.</em></h1>
+    <p class="lead">Zestspin puts a vintage record player on your desktop. Lower the tonearm and your song plays, lift it and it pauses. The record spins, the light takes on your album's colours, and your desk finally has some soul.</p>
+    <div class="cta"><a class="btn" href="https://github.com/AbhiramUpadrashta/Zestspin/releases/latest/download/Zestspin.dmg">⬇ Download for Mac</a><a class="btn ghost" href="#features">See how it works</a></div>
+    <p class="req">macOS 14 Sonoma or later · Apple silicon &amp; Intel · Apple Music, Spotify, JioSaavn &amp; more</p>
+  </div>
+  <div class="rv" style="padding-bottom:50px">
+    <div class="tt playing" id="tt" data-deck="walnut">
+      <div class="glow"></div><span class="rpm">33</span>
+      <div class="platter"><div class="disc"><i></i></div></div><div class="sheen"></div>
+      <div class="pivot"></div><div class="arm" id="arm" title="Lift or drop the needle"></div>
+      <div class="info"><span class="led"></span><div><b>Golden Hour</b><small>Your favourite artist</small></div></div>
+      <p class="hint">Tap the tonearm — just like the app</p>
+    </div>
+  </div>
+</div>
+
+<section id="features"><span class="eyebrow">How it works</span><h2>A turntable that really plays.</h2>
+<div class="grid">
+  <div class="card rv"><div class="ic">🎚️</div><h3>Drop to play, lift to pause</h3><p>Drag the tonearm onto the record and the music starts. Lift it off and it pauses. Tap it if you're in a hurry.</p></div>
+  <div class="card rv"><div class="ic">🖥️</div><h3>Lives on your desktop</h3><p>Sits on your wallpaper like a widget, or floats above your windows. Drag it anywhere, pick small, medium or large.</p></div>
+  <div class="card rv"><div class="ic">🎨</div><h3>Album-coloured light</h3><p>The glow, the deck tint and even a coloured vinyl change with every song's artwork.</p></div>
+  <div class="card rv"><div class="ic">💿</div><h3>Picture discs</h3><p>Show the album art on the label, or turn the whole record into a picture disc. Classic black and lemon vinyl too.</p></div>
+  <div class="card rv"><div class="ic">💧</div><h3>White, Black or Liquid Glass</h3><p>Preferences come in three themes, with a live preview of your turntable while you customise it.</p></div>
+  <div class="card rv"><div class="ic">🔄</div><h3>Updates itself</h3><p>New versions arrive with one click from inside the app, signed so only real updates install.</p></div>
+</div></section>
+
+<section id="decks" class="split">
+  <div class="rv"><span class="eyebrow">Make it yours</span><h2>Walnut, Midnight, Pearl or Glass.</h2><p class="sub">Pick a deck that matches your desk. Try them here — the app has the same ones, plus 33 or 45 RPM, film grain and more.</p>
+  <div class="decks" id="decks-btns"><button class="on" data-d="walnut">Walnut</button><button data-d="midnight">Midnight</button><button data-d="pearl">Pearl</button><button data-d="glass">Glass</button></div></div>
+  <div class="rv" style="text-align:center;color:var(--mute)">⬅ the turntable above changes as you pick</div>
+</section>
+
+<section id="music" class="split">
+  <div class="rv"><span class="eyebrow">Your music apps</span><h2>Plays what you already love.</h2>
+  <p class="sub">Zestspin follows whatever is playing on your Mac and controls it — no accounts, no logins. Apple Music and Spotify even start quietly in the background when you drop the needle.</p>
+  <div class="apps"><span>🎵 Apple Music</span><span>🟢 Spotify</span><span>🎧 JioSaavn</span><span>▶️ YouTube Music</span><span>🌐 Browser players</span></div></div>
+  <div class="card rv"><h3>Good to know</h3><p>The first time you play, macOS asks to let Zestspin control Apple Music or Spotify — say OK. Zestspin is a remote with soul: the music itself still comes from your music app.</p></div>
+</section>
+
+<div class="final rv"><img src="icon-180.png" alt="" style="width:96px"><h2>Put a record on.</h2><p class="sub" style="margin:12px auto 24px">Free, no ads, no sign-up.</p><a class="btn" href="https://github.com/AbhiramUpadrashta/Zestspin/releases/latest/download/Zestspin.dmg">⬇ Download Zestspin</a></div>
+</main>
+<footer><div class="wrap"><a class="pby" href="https://zestaro.foo.ng/"><img src="https://zestaro.foo.ng/img/zestaro-logo.svg" alt="">Powered by <b>Mr Zestaro &amp; Co</b></a><span class="sp"></span><a href="https://github.com/AbhiramUpadrashta/Zestspin">Source (MIT)</a><a href="https://github.com/AbhiramUpadrashta/Zestspin/releases">Releases</a></div></footer>
+<script>
+var tt=document.getElementById("tt");document.getElementById("arm").onclick=function(){tt.classList.toggle("playing")};
+document.querySelectorAll("#decks-btns button").forEach(function(b){b.onclick=function(){document.querySelectorAll("#decks-btns button").forEach(function(x){x.classList.remove("on")});b.classList.add("on");tt.dataset.deck=b.dataset.d;tt.scrollIntoView({behavior:"smooth",block:"center"})}});
+var hues=["#ffb547","#ff6f91","#7ef0b0","#7cb7ff","#c6f432"],h=0;setInterval(function(){h=(h+1)%hues.length;document.documentElement.style.setProperty("--tint",hues[h])},4000);
+var io=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){x.target.classList.add("in");io.unobserve(x.target)}})},{threshold:.1});document.querySelectorAll(".rv").forEach(function(x){io.observe(x)});
+</script>
+</body>
+</html>
