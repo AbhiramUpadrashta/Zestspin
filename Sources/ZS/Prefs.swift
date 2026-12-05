@@ -105,11 +105,14 @@ struct PrefsView: View {
     }
 
     private func swatches(_ value: Binding<String>, _ items: [(String, String)]) -> some View {
-        HStack(spacing: 12) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 8)], alignment: .leading, spacing: 12) {
             ForEach(items, id: \.0) { k, label in
                 Button { withAnimation(.spring(response: 0.35)) { value.wrappedValue = k } } label: {
                     VStack(spacing: 7) {
-                        Circle().fill(RadialGradient(colors: Metal.colors(k), center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 22))
+                        Group {
+                            if k == "logo" { Image(nsImage: NSApp.applicationIconImage).resizable() }
+                            else { MetalButtonFace(metal: k == "match" ? (items.first?.1 == "Buttons" ? s.knobMetal : s.arm) : k, icon: k == "match" ? "link" : "", size: 34) }
+                        }
                             .frame(width: 34, height: 34)
                             .overlay(Circle().strokeBorder(.black.opacity(0.3)))
                             .padding(4)
@@ -198,10 +201,31 @@ struct PrefsView: View {
                 chips($s.deck, [("walnut", "Walnut", "rectangle.fill"), ("midnight", "Midnight", "rectangle.fill"), ("pearl", "Pearl", "rectangle"), ("teak", "Teak", "rectangle.fill"), ("leather", "Oxblood", "rectangle.fill"), ("glass", "Glass", "drop")])
             }
             section("Tonearm") {
-                swatches($s.arm, [("chrome", "Chrome"), ("brass", "Brass"), ("copper", "Copper"), ("black", "Black"), ("lemon", "Lemon")])
+                swatches($s.arm, [("chrome", "Chrome"), ("silver", "Silver"), ("gold", "Gold"), ("brass", "Brass"), ("copper", "Copper"), ("red", "Red"), ("black", "Black"), ("white", "White"), ("lemon", "Lemon")])
             }
             section("Buttons & trim") {
-                swatches($s.knob, [("brass", "Brass"), ("chrome", "Chrome"), ("ivory", "Ivory"), ("bakelite", "Bakelite"), ("black", "Black"), ("jade", "Jade"), ("copper", "Copper")])
+                swatches($s.knob, [("match", "Tonearm"), ("chrome", "Chrome"), ("silver", "Silver"), ("gold", "Gold"), ("brass", "Brass"), ("copper", "Copper"), ("red", "Red"), ("black", "Black"), ("white", "White"), ("ivory", "Ivory"), ("bakelite", "Bakelite"), ("jade", "Jade"), ("lemon", "Lemon")])
+            }
+            section("Preferences button") {
+                swatches($s.logo, [("match", "Buttons"), ("logo", "App logo"), ("chrome", "Chrome"), ("silver", "Silver"), ("gold", "Gold"), ("red", "Red"), ("black", "Black"), ("white", "White"), ("lemon", "Lemon")])
+            }
+            section("Glass colour") {
+                HStack(spacing: 10) {
+                    ForEach(["", "#FFFFFF", "#E5484D", "#F5C542", "#B8F35A", "#3DD68C", "#4DA3FF", "#9B6BFF", "#FF7AC6", "#1A1A1A"], id: \.self) { h in
+                        Button { s.glassTint = h; if s.deck != "glass" { s.deck = "glass" } } label: {
+                            Circle().fill(Color(hex: h) ?? Color.clear)
+                                .overlay(h.isEmpty ? Image(systemName: "circle.slash").font(.system(size: 18)).foregroundStyle(.secondary) : nil)
+                                .frame(width: 28, height: 28)
+                                .overlay(Circle().strokeBorder(.primary.opacity(0.25)))
+                                .padding(3)
+                                .overlay(Circle().strokeBorder(Zest.lime, lineWidth: s.glassTint == h ? 2.5 : 0))
+                        }.buttonStyle(.plain)
+                    }
+                    ColorPicker("", selection: Binding(get: { Color(hex: s.glassTint) ?? .white }, set: { s.glassTint = $0.hex; if s.deck != "glass" { s.deck = "glass" } }), supportsOpacity: false)
+                        .labelsHidden().help("Pick any colour")
+                }
+                HStack { Text("Strength").foregroundStyle(.secondary); Slider(value: $s.glassAlpha, in: 0.05...0.7).frame(width: 240) }
+                Text("Tints the see-through Glass deck. Choosing a colour switches the deck to Glass.").font(.callout).foregroundStyle(.secondary)
             }
             section("Record") {
                 chips($s.vinyl, [("black", "Classic", "circle.fill"), ("album", "Album colour", "paintpalette.fill"), ("picture", "Picture disc", "photo.circle.fill"), ("lemon", "Lemon", "sun.max.circle.fill")])

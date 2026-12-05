@@ -101,9 +101,15 @@ struct TurntableView: View {
             // little logo → Preferences
             if !preview {
                 Button { AppDelegate.shared?.showPrefs(tab: 0) } label: {
-                    Image(nsImage: NSApp.applicationIconImage).resizable().interpolation(.high)
-                        .frame(width: W * 0.075, height: W * 0.075)
-                        .opacity(hover ? 1 : 0.7).scaleEffect(hover ? 1.06 : 1)
+                    Group {
+                        if s.logo == "logo" {
+                            Image(nsImage: NSApp.applicationIconImage).resizable().interpolation(.high)
+                        } else {
+                            MetalButtonFace(metal: s.logoMetal, icon: "slider.horizontal.3", size: W * 0.068)
+                        }
+                    }
+                    .frame(width: W * 0.075, height: W * 0.075)
+                    .opacity(hover ? 1 : 0.85).scaleEffect(hover ? 1.06 : 1)
                 }
                 .buttonStyle(.plain).help("Zestspin Preferences")
                 .position(x: W * 0.095, y: W * 0.09)
@@ -111,9 +117,9 @@ struct TurntableView: View {
             tonearm(P: P, L: L, c: c, R: R, W: W, st: st, tint: tint).allowsHitTesting(false)
             if s.showInfo { infoStrip(st, W: W, y: c.y + R + W * 0.05, tint: tint) }
             if !st.isGlass {
-                Nameplate(W: W, metal: s.knob).position(x: W / 2, y: H - plate * 0.62)
+                Nameplate(W: W, metal: s.knobMetal).position(x: W / 2, y: H - plate * 0.62)
                 ForEach(0..<4, id: \.self) { i in
-                    Screw(d: W * 0.026, metal: s.knob, turn: Double(i) * 47 + 20)
+                    Screw(d: W * 0.026, metal: s.knobMetal, turn: Double(i) * 47 + 20)
                         .position(x: i % 2 == 0 ? W * 0.04 : W * 0.96, y: i < 2 ? W * 0.04 : H - W * 0.04)
                 }
             }
@@ -136,7 +142,10 @@ struct TurntableView: View {
     @ViewBuilder private func plinth(_ st: DeckStyle, tint: Color, W: CGFloat, H: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: W * 0.07, style: .continuous)
         ZStack {
-            if st.isGlass { BlurBehind(radius: W * 0.07) }
+            if st.isGlass {
+                BlurBehind(radius: W * 0.07)
+                if let t = Color(hex: s.glassTint) { shape.fill(t.opacity(s.glassAlpha)) }
+            }
             shape.fill(LinearGradient(colors: [st.top, st.bottom], startPoint: .top, endPoint: .bottom))
             if st.isWood { WoodGrain().clipShape(shape) }
             if s.matchAlbum { shape.fill(LinearGradient(colors: [tint.opacity(0.28), .clear, tint.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)).blendMode(.overlay) }
@@ -266,40 +275,42 @@ struct TurntableView: View {
     }
 }
 
-/// A vintage knurled hi-fi knob in the chosen metal / bakelite.
+/// A polished, turned-metal hi-fi button — the same finish as the tonearm.
 struct Knob: View {
     let icon: String, size: CGFloat, st: DeckStyle, action: () -> Void
     @ObservedObject var s = Settings.shared
     @State private var hover = false
     var body: some View {
-        let c = Metal.colors(s.knob)
         Button(action: action) {
-            ZStack {
-                Circle().fill(LinearGradient(colors: [c[0], c[1], c[2], c[1]], startPoint: .top, endPoint: .bottom))
-                Canvas { ctx, sz in
-                    let r = sz.width / 2, ce = CGPoint(x: r, y: r)
-                    for i in 0..<36 {
-                        let a = Double(i) / 36 * 2 * .pi
-                        var p = Path()
-                        p.move(to: CGPoint(x: ce.x + cos(a) * (r - 0.6), y: ce.y + sin(a) * (r - 0.6)))
-                        p.addLine(to: CGPoint(x: ce.x + cos(a) * r * 0.8, y: ce.y + sin(a) * r * 0.8))
-                        ctx.stroke(p, with: .color(.black.opacity(0.3)), lineWidth: 0.7)
-                    }
-                }
-                Circle().fill(RadialGradient(colors: [c[0], c[2], c[1]], center: UnitPoint(x: 0.35, y: 0.28), startRadius: 0, endRadius: size * 0.42))
-                    .padding(size * 0.15)
-                    .shadow(color: .black.opacity(0.4), radius: 1.2, y: 1)
-                Image(systemName: icon).font(.system(size: size * 0.27, weight: .heavy))
-                    .foregroundStyle(Metal.ink(s.knob).opacity(0.85))
-                    .shadow(color: .white.opacity(0.35), radius: 0, y: 0.7)
-            }
-            .frame(width: size, height: size)
-            .overlay(Circle().strokeBorder(.black.opacity(0.4), lineWidth: 0.8))
-            .shadow(color: .black.opacity(0.45), radius: hover ? 4 : 2.5, y: 2.5)
-            .scaleEffect(hover ? 1.06 : 1)
+            MetalButtonFace(metal: s.knobMetal, icon: icon, size: size)
+                .shadow(color: .black.opacity(0.5), radius: hover ? 4 : 2.5, y: 2.5)
+                .scaleEffect(hover ? 1.06 : 1)
         }
         .buttonStyle(KnobPress())
         .onHover { h in withAnimation(.spring(response: 0.3)) { hover = h } }
+    }
+}
+
+/// Turned metal: an outer collar lit like the tonearm tube, a domed cap lit the other way, an engraved symbol.
+struct MetalButtonFace: View {
+    let metal: String, icon: String, size: CGFloat
+    var body: some View {
+        let c = Metal.colors(metal)
+        ZStack {
+            Circle().fill(LinearGradient(colors: [c[0], c[1], c[2], c[1]], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Circle().fill(AngularGradient(colors: [c[0], c[2], c[1], c[2], c[0], c[2], c[1], c[2], c[0]], center: .center))
+                .padding(size * 0.13)
+                .overlay(Circle().strokeBorder(.black.opacity(0.28), lineWidth: 0.7).padding(size * 0.13))
+            Circle().fill(RadialGradient(colors: [.white.opacity(0.55), .clear], center: UnitPoint(x: 0.35, y: 0.28), startRadius: 0, endRadius: size * 0.3))
+                .padding(size * 0.13).blendMode(.screen)
+            if !icon.isEmpty {
+                Image(systemName: icon).font(.system(size: size * 0.3, weight: .heavy))
+                    .foregroundStyle(Metal.ink(metal).opacity(0.82))
+                    .shadow(color: .white.opacity(0.35), radius: 0, y: 0.7)
+            }
+        }
+        .frame(width: size, height: size)
+        .overlay(Circle().strokeBorder(.black.opacity(0.42), lineWidth: 0.8))
     }
 }
 
@@ -322,6 +333,10 @@ enum Metal {
         case "ivory": return [Color(red: 1, green: 0.99, blue: 0.93), Color(red: 0.8, green: 0.75, blue: 0.62), Color(red: 0.95, green: 0.92, blue: 0.83)]
         case "bakelite": return [Color(red: 0.55, green: 0.3, blue: 0.17), Color(red: 0.14, green: 0.06, blue: 0.03), Color(red: 0.34, green: 0.17, blue: 0.09)]
         case "jade": return [Color(red: 0.66, green: 0.93, blue: 0.76), Color(red: 0.08, green: 0.4, blue: 0.28), Color(red: 0.35, green: 0.7, blue: 0.5)]
+        case "red": return [Color(red: 1, green: 0.6, blue: 0.56), Color(red: 0.55, green: 0.05, blue: 0.06), Color(red: 0.88, green: 0.2, blue: 0.18)]
+        case "gold": return [Color(red: 1, green: 0.97, blue: 0.72), Color(red: 0.78, green: 0.58, blue: 0.08), Color(red: 1, green: 0.84, blue: 0.3)]
+        case "silver": return [Color(red: 0.95, green: 0.97, blue: 1), Color(red: 0.6, green: 0.63, blue: 0.68), Color(red: 0.82, green: 0.85, blue: 0.9)]
+        case "white": return [Color(white: 1), Color(white: 0.8), Color(white: 0.94)]
         case "lemon": return [Color(red: 1, green: 0.98, blue: 0.62), Color(red: 0.62, green: 0.68, blue: 0.08), Color(red: 0.85, green: 0.95, blue: 0.3)]
         default: return [Color(white: 0.98), Color(white: 0.52), Color(white: 0.85)]   // chrome
         }
@@ -329,7 +344,7 @@ enum Metal {
     static func linear(_ k: String, _ a: UnitPoint = .leading, _ b: UnitPoint = .trailing) -> LinearGradient {
         let c = colors(k); return LinearGradient(colors: [c[0], c[1], c[2], c[1]], startPoint: a, endPoint: b)
     }
-    static func ink(_ k: String) -> Color { ["black", "bakelite", "copper", "jade"].contains(k) ? Color(white: 0.94) : Color(white: 0.1) }
+    static func ink(_ k: String) -> Color { ["black", "bakelite", "copper", "jade", "red"].contains(k) ? Color(white: 0.94) : Color(white: 0.1) }
 }
 
 struct Screw: View {
