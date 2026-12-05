@@ -30,6 +30,8 @@ final class Settings: ObservableObject {
     @Published var grain: Bool { didSet { d.set(grain, forKey: "grain") } }
     @Published var matchAlbum: Bool { didSet { d.set(matchAlbum, forKey: "matchAlbum") } }
     @Published var source: String { didSet { d.set(source, forKey: "source"); MusicModel.shared.start() } } // auto · music · spotify
+    @Published var position: String { didSet { d.set(position, forKey: "position"); if position != "free" { WidgetController.shared?.place() } } } // tl tc tr ml c mr bl bc br · free
+    @Published var locked: Bool { didSet { d.set(locked, forKey: "locked") } }
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
     @Published var launchAtLogin: Bool {
         didSet {
@@ -40,11 +42,12 @@ final class Settings: ObservableObject {
     init() {
         let d = UserDefaults.standard
         d.register(defaults: ["theme": "dark", "deck": "walnut", "vinyl": "album", "size": "m", "level": "desktop", "rpm": 33,
-                              "showInfo": true, "grain": true, "matchAlbum": true, "source": "auto", "autoUpdate": true])
+                              "showInfo": true, "grain": true, "matchAlbum": true, "source": "auto", "autoUpdate": true, "position": "br", "locked": false])
         theme = d.string(forKey: "theme")!; deck = d.string(forKey: "deck")!; vinyl = d.string(forKey: "vinyl")!
         size = d.string(forKey: "size")!; level = d.string(forKey: "level")!; rpm = d.integer(forKey: "rpm")
         showInfo = d.bool(forKey: "showInfo"); grain = d.bool(forKey: "grain"); matchAlbum = d.bool(forKey: "matchAlbum")
         source = d.string(forKey: "source")!; autoUpdate = d.bool(forKey: "autoUpdate")
+        position = d.string(forKey: "position")!; locked = d.bool(forKey: "locked")
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 

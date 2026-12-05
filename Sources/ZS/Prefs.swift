@@ -136,6 +136,31 @@ struct PrefsView: View {
                 chips($s.size, [("s", "Small", "circle.circle"), ("m", "Medium", "circle.circle.fill"), ("l", "Large", "record.circle")])
                 Toggle("Show song title and controls", isOn: $s.showInfo)
             }
+            section("Position") {
+                HStack(alignment: .top, spacing: 18) {
+                    VStack(spacing: 6) {
+                        ForEach([["tl","tc","tr"],["ml","c","mr"],["bl","bc","br"]], id: \.self) { row in
+                            HStack(spacing: 6) {
+                                ForEach(row, id: \.self) { k in
+                                    Button { s.position = k } label: {
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .fill(s.position == k ? AnyShapeStyle(Zest.gradient) : AnyShapeStyle(Color.primary.opacity(0.08)))
+                                            .frame(width: 46, height: 30)
+                                            .overlay(Circle().fill(s.position == k ? Zest.ink : Color.primary.opacity(0.35)).frame(width: 7, height: 7))
+                                    }.buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                    .padding(8).background(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.15)))
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(s.position == "free" ? "Free — stays where you dropped it" : "Snapped to a corner or edge of your screen")
+                            .font(.callout).foregroundStyle(.secondary)
+                        Text("Drag the deck anywhere and it stays there.").font(.callout).foregroundStyle(.secondary)
+                        Toggle("Lock position", isOn: $s.locked)
+                    }
+                }
+            }
             section("App") {
                 Toggle("Open Zestspin when I log in", isOn: $s.launchAtLogin)
                 Toggle("Check for updates automatically", isOn: $s.autoUpdate)

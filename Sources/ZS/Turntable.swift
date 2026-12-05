@@ -175,6 +175,7 @@ struct TurntableView: View {
                     .font(.system(size: W * 0.036, weight: .medium)).foregroundStyle(st.sub).lineLimit(1)
             }
             Spacer(minLength: 0)
+            Knob(icon: "square.stack.fill", size: W * 0.085, st: st) { CrateWindow.show() }.help("Record Crate — pick an album")
             Knob(icon: "backward.fill", size: W * 0.085, st: st) { music.previous() }
             Knob(icon: "forward.fill", size: W * 0.085, st: st) { music.next() }
         }

@@ -68,6 +68,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Settings.shared.level = Settings.shared.level == "float" ? "desktop" : "float"
         }
         m.addItem(.separator())
+        add("Open Record Crate…") { CrateWindow.show() }
+        add(Settings.shared.locked ? "Unlock Position" : "Lock Position") { Settings.shared.locked.toggle() }
+        m.addItem(.separator())
         add("Preferences…", ",") { self.showPrefs(tab: 0) }
         add("Check for Updates…") { Updater.shared.check(userInitiated: true) }
         add("About Zestspin") { self.showPrefs(tab: 3) }
@@ -128,10 +131,10 @@ final class WidgetController {
         panel.contentView = host
         applyLevel()
         resize()
-        if !panel.setFrameUsingName("ZestspinWidget"), let vf = NSScreen.main?.visibleFrame {
-            panel.setFrameOrigin(NSPoint(x: vf.maxX - panel.frame.width - 20, y: vf.minY + 40))
+        if Settings.shared.position == "free" { _ = panel.setFrameUsingName("ZestspinWidget") } else { place() }
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { if Settings.shared.position != "free" { WidgetController.shared?.place() } }
         }
-        panel.setFrameAutosaveName("ZestspinWidget")
         if !UserDefaults.standard.bool(forKey: "hidden") { panel.orderFrontRegardless() }
     }
 
@@ -150,12 +153,26 @@ final class WidgetController {
             var f = panel.frame
             f.size = size; f.origin.y = top - size.height
             panel.setFrame(f, display: true, animate: panel.isVisible)
+            if Settings.shared.position != "free" { place() }
         }
+    }
+
+    /// Snap to one of nine spots on the screen (top/middle/bottom × left/centre/right).
+    func place() {
+        guard let vf = (panel.screen ?? NSScreen.main)?.visibleFrame else { return }
+        let p = Settings.shared.position, m: CGFloat = 12, w = panel.frame.width, h = panel.frame.height
+        let x: CGFloat = p.hasSuffix("l") ? vf.minX + m : p.hasSuffix("r") ? vf.maxX - w - m : vf.midX - w / 2
+        let y: CGFloat = p.hasPrefix("t") ? vf.maxY - h - m : p.hasPrefix("b") ? vf.minY + m : vf.midY - h / 2
+        panel.setFrame(NSRect(x: x, y: y, width: w, height: h), display: true, animate: panel.isVisible)
     }
 
     // Drag the turntable around by its deck.
     func drag(_ ended: Bool) {
-        if ended { dragStart = nil; panel.saveFrame(usingName: "ZestspinWidget"); return }
+        if Settings.shared.locked { return }
+        if ended {
+            if dragStart != nil { panel.saveFrame(usingName: "ZestspinWidget"); if Settings.shared.position != "free" { Settings.shared.position = "free" } }
+            dragStart = nil; return
+        }
         let m = NSEvent.mouseLocation
         if dragStart == nil { dragStart = (m, panel.frame.origin) }
         guard let s = dragStart else { return }
