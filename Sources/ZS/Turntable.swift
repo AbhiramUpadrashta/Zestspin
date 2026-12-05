@@ -15,7 +15,8 @@ final class Spin: ObservableObject {
     @Published var angle: Double = 0
     @Published var scrub: Double = 0          // degrees the listener has turned the record by hand
     @Published var scrubbing = false
-    var scrubBase: Double = 0                  // song position when the hand went down
+    var scrubBase: Double = 0
+    var hold = false                           // record being swapped: platter stops, then spins up again                  // song position when the hand went down
     func endScrub() { angle = (angle + scrub).truncatingRemainder(dividingBy: 360); scrub = 0; scrubbing = false }
     private var velocity: Double = 0
     private var last = Date()
@@ -30,7 +31,7 @@ final class Spin: ObservableObject {
 
     private func step() {
         let now = Date(); let dt = min(0.05, now.timeIntervalSince(last)); last = now
-        let target = MusicModel.shared.isPlaying && !scrubbing ? Double(Settings.shared.rpm) * 6 : 0
+        let target = MusicModel.shared.isPlaying && !scrubbing && !hold ? Double(Settings.shared.rpm) * 6 : 0
         velocity += (target - velocity) * min(1, dt * (target > velocity ? 1.8 : 1.3))
         if target == 0 && velocity < 0.4 { velocity = 0; return }
         angle = (angle + velocity * dt).truncatingRemainder(dividingBy: 360)
@@ -43,6 +44,8 @@ struct DeckStyle {
         switch s {
         case "midnight": return DeckStyle(top: Color(white: 0.11), bottom: Color(white: 0.03), trim: Color(white: 0.28), text: .white, sub: .white.opacity(0.6), isGlass: false, isWood: false)
         case "pearl": return DeckStyle(top: Color(red: 0.98, green: 0.97, blue: 0.93), bottom: Color(red: 0.87, green: 0.84, blue: 0.77), trim: Color(red: 0.75, green: 0.7, blue: 0.6), text: Zest.ink, sub: Zest.ink.opacity(0.6), isGlass: false, isWood: false)
+        case "teak": return DeckStyle(top: Color(red: 0.68, green: 0.43, blue: 0.22), bottom: Color(red: 0.42, green: 0.23, blue: 0.1), trim: Color(red: 0.96, green: 0.82, blue: 0.52), text: Color(red: 1, green: 0.96, blue: 0.88), sub: Color(red: 1, green: 0.92, blue: 0.78).opacity(0.75), isGlass: false, isWood: true)
+        case "leather": return DeckStyle(top: Color(red: 0.46, green: 0.11, blue: 0.09), bottom: Color(red: 0.21, green: 0.04, blue: 0.03), trim: Color(red: 0.92, green: 0.76, blue: 0.44), text: Color(red: 1, green: 0.94, blue: 0.86), sub: Color(red: 1, green: 0.88, blue: 0.78).opacity(0.7), isGlass: false, isWood: false)
         case "glass": return DeckStyle(top: .white.opacity(0.07), bottom: .white.opacity(0.02), trim: .white.opacity(0.28), text: .white, sub: .white.opacity(0.68), isGlass: true, isWood: false)
         default: return DeckStyle(top: Color(red: 0.47, green: 0.28, blue: 0.15), bottom: Color(red: 0.22, green: 0.12, blue: 0.06), trim: Color(red: 0.86, green: 0.7, blue: 0.4), text: Color(red: 1, green: 0.95, blue: 0.86), sub: Color(red: 1, green: 0.9, blue: 0.75).opacity(0.7), isGlass: false, isWood: true)
         }
@@ -67,7 +70,8 @@ struct TurntableView: View {
         let L = R * 1.62
         let info: CGFloat = s.showInfo ? W * 0.2 : W * 0.06
         let lyr: CGFloat = s.lyrics ? W * 0.09 : 0
-        let H = c.y + R + W * 0.05 + info + lyr
+        let plate: CGFloat = W * 0.06
+        let H = c.y + R + W * 0.05 + info + lyr + plate
         let tint = s.matchAlbum ? music.artworkColor : Zest.lime
 
         ZStack(alignment: .topLeading) {
@@ -78,6 +82,7 @@ struct TurntableView: View {
                 .allowsHitTesting(false)
             Circle().fill(LinearGradient(colors: [Color(white: 0.32), Color(white: 0.08)], startPoint: .top, endPoint: .bottom))
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                .overlay(Strobe().padding(D * 0.004))
                 .frame(width: D * 1.05, height: D * 1.05).position(c)
                 .shadow(color: .black.opacity(0.5), radius: 8, y: 4)
                 .allowsHitTesting(false)
@@ -101,18 +106,26 @@ struct TurntableView: View {
                         .opacity(hover ? 1 : 0.7).scaleEffect(hover ? 1.06 : 1)
                 }
                 .buttonStyle(.plain).help("Zestspin Preferences")
-                .position(x: W * 0.08, y: W * 0.075)
+                .position(x: W * 0.095, y: W * 0.09)
             }
             tonearm(P: P, L: L, c: c, R: R, W: W, st: st, tint: tint).allowsHitTesting(false)
             if s.showInfo { infoStrip(st, W: W, y: c.y + R + W * 0.05, tint: tint) }
+            if !st.isGlass {
+                Nameplate(W: W, metal: s.knob).position(x: W / 2, y: H - plate * 0.62)
+                ForEach(0..<4, id: \.self) { i in
+                    Screw(d: W * 0.026, metal: s.knob, turn: Double(i) * 47 + 20)
+                        .position(x: i % 2 == 0 ? W * 0.04 : W * 0.96, y: i < 2 ? W * 0.04 : H - W * 0.04)
+                }
+            }
             if s.lyrics { LyricLine(W: W, st: st).position(x: W / 2, y: c.y + R + W * 0.05 + info - W * 0.03 + lyr / 2) }
         }
         .frame(width: W, height: H)
         .coordinateSpace(name: "deck")
         .onHover { h in withAnimation(.easeOut(duration: 0.2)) { hover = h } }
         .onChange(of: music.title) { _, _ in
-            swapping = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { swapping = false }
+            swapping = true; Spin.shared.hold = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.05) { Spin.shared.hold = false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { swapping = false }
         }
         .contextMenu { if !preview { menu } }
         .preferredColorScheme(st.text == Zest.ink ? .light : .dark)
@@ -130,6 +143,11 @@ struct TurntableView: View {
             if s.grain && !st.isGlass { Grain().clipShape(shape).opacity(0.5) }
             shape.strokeBorder(LinearGradient(colors: [st.trim.opacity(0.9), st.trim.opacity(0.25)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
             shape.inset(by: 5).strokeBorder(.white.opacity(st.isGlass ? 0.35 : 0.06), lineWidth: 1)
+            if !st.isGlass {
+                RoundedRectangle(cornerRadius: W * 0.05, style: .continuous).inset(by: W * 0.022)
+                    .strokeBorder(LinearGradient(colors: [.black.opacity(0.45), st.trim.opacity(0.35)], startPoint: .top, endPoint: .bottom), lineWidth: 1.2)
+                LinearGradient(colors: [.white.opacity(0.13), .clear, .black.opacity(0.18)], startPoint: .top, endPoint: .bottom).clipShape(shape).allowsHitTesting(false)
+            }
         }
         .frame(width: W, height: H)
         .contentShape(shape)
@@ -161,14 +179,14 @@ struct TurntableView: View {
             let target = dragAngle ?? (music.isPlaying && !swapping ? playAngle : -4)
             ZStack(alignment: .topLeading) {
                 // base
-                Circle().fill(RadialGradient(colors: [Color(white: 0.85), Color(white: 0.35)], center: .topLeading, startRadius: 1, endRadius: R * 0.3))
+                Circle().fill(RadialGradient(colors: [Metal.colors(s.arm)[0], Metal.colors(s.arm)[1]], center: .topLeading, startRadius: 1, endRadius: R * 0.3))
                     .overlay(Circle().strokeBorder(st.trim.opacity(0.8), lineWidth: 1.2))
                     .frame(width: R * 0.36, height: R * 0.36).position(P).shadow(color: .black.opacity(0.45), radius: 4, y: 2)
-                Arm(L: L, R: R, glow: music.isPlaying ? tint : .clear)
+                Arm(L: L, R: R, glow: music.isPlaying ? tint : .clear, metal: s.arm)
                     .frame(width: R * 0.4, height: L + R * 0.12)
                     .rotationEffect(.degrees(target), anchor: .top)
                     .position(x: P.x, y: P.y + (L + R * 0.12) / 2)
-                    .shadow(color: .black.opacity(dragAngle == nil ? 0.45 : 0.6), radius: dragAngle == nil ? 4 : 9, x: 3, y: dragAngle == nil ? 4 : 10)
+                    .shadow(color: .black.opacity(swapping ? 0.55 : 0.45), radius: swapping ? 10 : 4, x: 3, y: swapping ? 12 : 4)
                     .animation(.spring(response: 0.7, dampingFraction: 0.72), value: target)
                 Circle().fill(Color(white: 0.2)).frame(width: R * 0.1, height: R * 0.1).position(P)
             }
@@ -248,32 +266,156 @@ struct TurntableView: View {
     }
 }
 
+/// A vintage knurled hi-fi knob in the chosen metal / bakelite.
 struct Knob: View {
     let icon: String, size: CGFloat, st: DeckStyle, action: () -> Void
+    @ObservedObject var s = Settings.shared
     @State private var hover = false
     var body: some View {
+        let c = Metal.colors(s.knob)
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: size * 0.32, weight: .bold)).foregroundStyle(st.text.opacity(hover ? 1 : 0.8))
-                .frame(width: size, height: size)
-                .background(Circle().fill(LinearGradient(colors: [st.trim.opacity(0.55), st.trim.opacity(0.15)], startPoint: .top, endPoint: .bottom)))
-                .overlay(Circle().strokeBorder(st.trim.opacity(0.7), lineWidth: 1))
-                .scaleEffect(hover ? 1.08 : 1)
+            ZStack {
+                Circle().fill(LinearGradient(colors: [c[0], c[1], c[2], c[1]], startPoint: .top, endPoint: .bottom))
+                Canvas { ctx, sz in
+                    let r = sz.width / 2, ce = CGPoint(x: r, y: r)
+                    for i in 0..<36 {
+                        let a = Double(i) / 36 * 2 * .pi
+                        var p = Path()
+                        p.move(to: CGPoint(x: ce.x + cos(a) * (r - 0.6), y: ce.y + sin(a) * (r - 0.6)))
+                        p.addLine(to: CGPoint(x: ce.x + cos(a) * r * 0.8, y: ce.y + sin(a) * r * 0.8))
+                        ctx.stroke(p, with: .color(.black.opacity(0.3)), lineWidth: 0.7)
+                    }
+                }
+                Circle().fill(RadialGradient(colors: [c[0], c[2], c[1]], center: UnitPoint(x: 0.35, y: 0.28), startRadius: 0, endRadius: size * 0.42))
+                    .padding(size * 0.15)
+                    .shadow(color: .black.opacity(0.4), radius: 1.2, y: 1)
+                Image(systemName: icon).font(.system(size: size * 0.27, weight: .heavy))
+                    .foregroundStyle(Metal.ink(s.knob).opacity(0.85))
+                    .shadow(color: .white.opacity(0.35), radius: 0, y: 0.7)
+            }
+            .frame(width: size, height: size)
+            .overlay(Circle().strokeBorder(.black.opacity(0.4), lineWidth: 0.8))
+            .shadow(color: .black.opacity(0.45), radius: hover ? 4 : 2.5, y: 2.5)
+            .scaleEffect(hover ? 1.06 : 1)
         }
-        .buttonStyle(.plain).onHover { h in withAnimation(.spring(response: 0.3)) { hover = h } }
+        .buttonStyle(KnobPress())
+        .onHover { h in withAnimation(.spring(response: 0.3)) { hover = h } }
+    }
+}
+
+struct KnobPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .brightness(configuration.isPressed ? -0.08 : 0)
+            .animation(.spring(response: 0.2, dampingFraction: 0.6), value: configuration.isPressed)
+    }
+}
+
+/// Metal finishes for the tonearm, knobs, screws and nameplate.
+enum Metal {
+    static func colors(_ k: String) -> [Color] {
+        switch k {
+        case "brass": return [Color(red: 1, green: 0.93, blue: 0.66), Color(red: 0.7, green: 0.5, blue: 0.2), Color(red: 0.95, green: 0.8, blue: 0.45)]
+        case "copper": return [Color(red: 1, green: 0.8, blue: 0.64), Color(red: 0.6, green: 0.3, blue: 0.16), Color(red: 0.9, green: 0.58, blue: 0.42)]
+        case "black": return [Color(white: 0.45), Color(white: 0.07), Color(white: 0.26)]
+        case "ivory": return [Color(red: 1, green: 0.99, blue: 0.93), Color(red: 0.8, green: 0.75, blue: 0.62), Color(red: 0.95, green: 0.92, blue: 0.83)]
+        case "bakelite": return [Color(red: 0.55, green: 0.3, blue: 0.17), Color(red: 0.14, green: 0.06, blue: 0.03), Color(red: 0.34, green: 0.17, blue: 0.09)]
+        case "jade": return [Color(red: 0.66, green: 0.93, blue: 0.76), Color(red: 0.08, green: 0.4, blue: 0.28), Color(red: 0.35, green: 0.7, blue: 0.5)]
+        case "lemon": return [Color(red: 1, green: 0.98, blue: 0.62), Color(red: 0.62, green: 0.68, blue: 0.08), Color(red: 0.85, green: 0.95, blue: 0.3)]
+        default: return [Color(white: 0.98), Color(white: 0.52), Color(white: 0.85)]   // chrome
+        }
+    }
+    static func linear(_ k: String, _ a: UnitPoint = .leading, _ b: UnitPoint = .trailing) -> LinearGradient {
+        let c = colors(k); return LinearGradient(colors: [c[0], c[1], c[2], c[1]], startPoint: a, endPoint: b)
+    }
+    static func ink(_ k: String) -> Color { ["black", "bakelite", "copper", "jade"].contains(k) ? Color(white: 0.94) : Color(white: 0.1) }
+}
+
+struct Screw: View {
+    let d: CGFloat, metal: String, turn: Double
+    var body: some View {
+        let c = Metal.colors(metal)
+        Circle().fill(RadialGradient(colors: [c[0], c[1]], center: UnitPoint(x: 0.3, y: 0.3), startRadius: 0, endRadius: d * 0.7))
+            .overlay(Rectangle().fill(.black.opacity(0.55)).frame(width: d * 0.75, height: max(1, d * 0.14)).rotationEffect(.degrees(turn)))
+            .overlay(Circle().strokeBorder(.black.opacity(0.35), lineWidth: 0.6))
+            .frame(width: d, height: d)
+            .shadow(color: .black.opacity(0.5), radius: 0.8, y: 0.8)
+            .allowsHitTesting(false)
+    }
+}
+
+struct Nameplate: View {
+    let W: CGFloat, metal: String
+    var body: some View {
+        let ink = Metal.ink(metal)
+        HStack(spacing: W * 0.02) {
+            Circle().fill(.black.opacity(0.4)).frame(width: W * 0.009, height: W * 0.009)
+            Text("ZESTSPIN").font(.system(size: W * 0.024, weight: .bold, design: .serif)).kerning(W * 0.006)
+            Text("·").font(.system(size: W * 0.024, weight: .bold))
+            Text("HIGH FIDELITY").font(.system(size: W * 0.018, weight: .semibold, design: .serif)).kerning(W * 0.004)
+            Circle().fill(.black.opacity(0.4)).frame(width: W * 0.009, height: W * 0.009)
+        }
+        .foregroundStyle(ink.opacity(0.8))
+        .shadow(color: .white.opacity(0.3), radius: 0, y: 0.6)
+        .padding(.horizontal, W * 0.03).padding(.vertical, W * 0.009)
+        .background(RoundedRectangle(cornerRadius: W * 0.008).fill(Metal.linear(metal, .top, .bottom)))
+        .overlay(RoundedRectangle(cornerRadius: W * 0.008).strokeBorder(.black.opacity(0.35), lineWidth: 0.7))
+        .shadow(color: .black.opacity(0.45), radius: 1.5, y: 1)
+        .allowsHitTesting(false)
+    }
+}
+
+/// Strobe dots around the platter rim, like a classic direct-drive deck.
+struct Strobe: View {
+    var body: some View {
+        Canvas { ctx, sz in
+            let r = sz.width / 2, ce = CGPoint(x: r, y: r)
+            for i in 0..<90 {
+                let a = Double(i) / 90 * 2 * .pi
+                let p = CGPoint(x: ce.x + cos(a) * (r - 2.2), y: ce.y + sin(a) * (r - 2.2))
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - 0.8, y: p.y - 0.8, width: 1.6, height: 1.6)), with: .color(.white.opacity(0.32)))
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The record lifting off the platter, sliding away, and the next one sliding on and settling down.
+struct RecordLift: ViewModifier {
+    let x: CGFloat, lift: CGFloat, d: CGFloat
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(1 + 0.07 * lift)
+            .offset(x: x * d, y: -lift * d * 0.04)
+            .shadow(color: .black.opacity(0.2 + 0.4 * lift), radius: 3 + 16 * lift, y: 2 + 14 * lift)
+    }
+}
+
+extension AnyTransition {
+    static func record(_ d: CGFloat) -> AnyTransition {
+        .asymmetric(
+            insertion: AnyTransition.modifier(active: RecordLift(x: -0.9, lift: 1, d: d), identity: RecordLift(x: 0, lift: 0, d: d))
+                .combined(with: .opacity)
+                .animation(.spring(response: 0.7, dampingFraction: 0.74).delay(0.42)),
+            removal: AnyTransition.modifier(active: RecordLift(x: 0.9, lift: 1, d: d), identity: RecordLift(x: 0, lift: 0, d: d))
+                .combined(with: .opacity)
+                .animation(.easeIn(duration: 0.5).delay(0.12)))
     }
 }
 
 struct Arm: View {
     let L: CGFloat, R: CGFloat, glow: Color
+    var metal = "chrome"
     var body: some View {
         let w = R * 0.4, tube = max(2.5, R * 0.035)
         ZStack(alignment: .top) {
             // counterweight stub above the pivot is part of the base; the tube runs down to the headshell
-            Capsule().fill(LinearGradient(colors: [Color(white: 0.95), Color(white: 0.55), Color(white: 0.85)], startPoint: .leading, endPoint: .trailing))
+            Capsule().fill(Metal.linear(metal))
                 .frame(width: tube, height: L * 0.86).offset(y: 0)
             // headshell, angled like a real S-arm
             ZStack {
-                RoundedRectangle(cornerRadius: R * 0.03).fill(LinearGradient(colors: [Color(white: 0.9), Color(white: 0.5)], startPoint: .top, endPoint: .bottom))
+                RoundedRectangle(cornerRadius: R * 0.03).fill(Metal.linear(metal, .top, .bottom))
                     .frame(width: R * 0.16, height: R * 0.28)
                 RoundedRectangle(cornerRadius: R * 0.02).fill(Color(white: 0.12)).frame(width: R * 0.11, height: R * 0.1).offset(y: R * 0.08)
                 Circle().fill(glow).frame(width: R * 0.04, height: R * 0.04).offset(y: R * 0.14).shadow(color: glow, radius: 6)
@@ -295,9 +437,7 @@ struct SpinningDisc: View {
             .rotationEffect(.degrees(spin.scrub))
             .frame(width: d, height: d)
             .id(title + vinyl)
-            .transition(.asymmetric(
-                insertion: .offset(x: -d * 0.95, y: d * 0.08).combined(with: .opacity).combined(with: .scale(scale: 0.92)),
-                removal: .offset(x: d * 0.95, y: -d * 0.06).combined(with: .opacity)))
+            .transition(.record(d))
     }
 }
 

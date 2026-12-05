@@ -36,7 +36,7 @@ struct PrefsView: View {
             sidebar
             ScrollView { content.padding(28).frame(maxWidth: .infinity, alignment: .leading) }
         }
-        .frame(width: 720, height: 500)
+        .frame(width: 720, height: 600)
         .background(background)
         .preferredColorScheme(s.scheme)
         .animation(.easeInOut(duration: 0.25), value: st.tab)
@@ -101,6 +101,25 @@ struct PrefsView: View {
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(card))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(line))
+        }
+    }
+
+    private func swatches(_ value: Binding<String>, _ items: [(String, String)]) -> some View {
+        HStack(spacing: 12) {
+            ForEach(items, id: \.0) { k, label in
+                Button { withAnimation(.spring(response: 0.35)) { value.wrappedValue = k } } label: {
+                    VStack(spacing: 7) {
+                        Circle().fill(RadialGradient(colors: Metal.colors(k), center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 22))
+                            .frame(width: 34, height: 34)
+                            .overlay(Circle().strokeBorder(.black.opacity(0.3)))
+                            .padding(4)
+                            .overlay(Circle().strokeBorder(Zest.lime, lineWidth: value.wrappedValue == k ? 2.5 : 0))
+                            .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+                        Text(label).font(.system(size: 11, weight: value.wrappedValue == k ? .bold : .medium))
+                    }
+                    .frame(width: 60).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
         }
     }
 
@@ -174,9 +193,15 @@ struct PrefsView: View {
     private var turntable: some View {
         VStack(alignment: .leading, spacing: 22) {
             title
-            HStack { Spacer(); TurntableView(preview: true).scaleEffect(0.62).frame(width: s.width * 0.62 + 20, height: s.width * 0.62 * 0.95); Spacer() }
+            HStack { Spacer(); TurntableView(preview: true).scaleEffect(0.62).frame(width: s.width * 0.62 + 20, height: s.width * 0.62 * 1.15); Spacer() }
             section("Deck") {
-                chips($s.deck, [("walnut", "Walnut", "rectangle.fill"), ("midnight", "Midnight", "rectangle.fill"), ("pearl", "Pearl", "rectangle"), ("glass", "Glass", "drop")])
+                chips($s.deck, [("walnut", "Walnut", "rectangle.fill"), ("midnight", "Midnight", "rectangle.fill"), ("pearl", "Pearl", "rectangle"), ("teak", "Teak", "rectangle.fill"), ("leather", "Oxblood", "rectangle.fill"), ("glass", "Glass", "drop")])
+            }
+            section("Tonearm") {
+                swatches($s.arm, [("chrome", "Chrome"), ("brass", "Brass"), ("copper", "Copper"), ("black", "Black"), ("lemon", "Lemon")])
+            }
+            section("Buttons & trim") {
+                swatches($s.knob, [("brass", "Brass"), ("chrome", "Chrome"), ("ivory", "Ivory"), ("bakelite", "Bakelite"), ("black", "Black"), ("jade", "Jade"), ("copper", "Copper")])
             }
             section("Record") {
                 chips($s.vinyl, [("black", "Classic", "circle.fill"), ("album", "Album colour", "paintpalette.fill"), ("picture", "Picture disc", "photo.circle.fill"), ("lemon", "Lemon", "sun.max.circle.fill")])

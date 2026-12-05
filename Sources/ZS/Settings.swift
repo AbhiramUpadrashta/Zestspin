@@ -32,6 +32,8 @@ final class Settings: ObservableObject {
     @Published var source: String { didSet { d.set(source, forKey: "source"); MusicModel.shared.start() } } // auto · music · spotify
     @Published var position: String { didSet { d.set(position, forKey: "position"); if position != "free" { WidgetController.shared?.place() } } } // tl tc tr ml c mr bl bc br · free
     @Published var locked: Bool { didSet { d.set(locked, forKey: "locked") } }
+    @Published var arm: String { didSet { d.set(arm, forKey: "arm") } }      // chrome · brass · copper · black · lemon
+    @Published var knob: String { didSet { d.set(knob, forKey: "knob") } }   // brass · chrome · ivory · bakelite · black · jade · copper
     @Published var lyrics: Bool { didSet { d.set(lyrics, forKey: "lyrics"); MusicModel.shared.refreshLyrics(); WidgetController.shared?.resize() } }
     @Published var menuBar: Bool { didSet { d.set(menuBar, forKey: "menuBar"); AppDelegate.shared?.updateStatusItem() } }
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
@@ -44,12 +46,13 @@ final class Settings: ObservableObject {
     init() {
         let d = UserDefaults.standard
         d.register(defaults: ["theme": "dark", "deck": "walnut", "vinyl": "album", "size": "m", "level": "desktop", "rpm": 33,
-                              "showInfo": true, "grain": true, "matchAlbum": true, "source": "auto", "autoUpdate": true, "position": "br", "locked": false, "lyrics": true, "menuBar": false])
+                              "showInfo": true, "grain": true, "matchAlbum": true, "source": "auto", "autoUpdate": true, "position": "br", "locked": false, "lyrics": true, "menuBar": false, "arm": "chrome", "knob": "brass"])
         theme = d.string(forKey: "theme")!; deck = d.string(forKey: "deck")!; vinyl = d.string(forKey: "vinyl")!
         size = d.string(forKey: "size")!; level = d.string(forKey: "level")!; rpm = d.integer(forKey: "rpm")
         showInfo = d.bool(forKey: "showInfo"); grain = d.bool(forKey: "grain"); matchAlbum = d.bool(forKey: "matchAlbum")
         source = d.string(forKey: "source")!; autoUpdate = d.bool(forKey: "autoUpdate")
         position = d.string(forKey: "position")!; locked = d.bool(forKey: "locked")
+        arm = d.string(forKey: "arm")!; knob = d.string(forKey: "knob")!
         lyrics = d.bool(forKey: "lyrics"); menuBar = d.bool(forKey: "menuBar")
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
