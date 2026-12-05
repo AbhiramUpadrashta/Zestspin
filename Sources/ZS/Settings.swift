@@ -54,6 +54,6 @@ final class Settings: ObservableObject {
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
-    var width: CGFloat { size == "s" ? 250 : size == "l" ? 420 : 344   // medium = the width of a macOS desktop widget }
+    var width: CGFloat { size == "s" ? 250 : size == "l" ? 420 : 344 }   // medium = the width of a macOS desktop widget
     var scheme: ColorScheme { theme == "light" ? .light : .dark }
 }
