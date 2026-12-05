@@ -180,7 +180,7 @@ struct PrefsView: View {
             }
             section("Record") {
                 chips($s.vinyl, [("black", "Classic", "circle.fill"), ("album", "Album colour", "paintpalette.fill"), ("picture", "Picture disc", "photo.circle.fill"), ("lemon", "Lemon", "sun.max.circle.fill")])
-                Picker("Speed", selection: $s.rpm) { Text("33⅓ RPM").tag(33); Text("45 RPM").tag(45) }.pickerStyle(.segmented).frame(width: 260)
+                Picker("Speed (RPM)", selection: $s.rpm) { Text("16").tag(16); Text("22").tag(22); Text("33⅓").tag(33); Text("45").tag(45); Text("78").tag(78) }.pickerStyle(.segmented).frame(width: 330).help("Record speed in RPM")
                 Toggle("Match the light and deck colour to the album art", isOn: $s.matchAlbum)
                 Toggle("Vintage film grain", isOn: $s.grain)
             }
