@@ -117,15 +117,13 @@ final class MusicModel: ObservableObject {
         idleTimer?.invalidate()
         if !isPlaying {
             idleTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: false) { [weak self] _ in
-                Task { @MainActor in { self?.recentlyActive = false } }
+                Task { @MainActor in self?.recentlyActive = false }
             }
         }
     }
 
     private func clear() {
-        {
-            title = ""; artist = ""; album = ""; artwork = nil; isPlaying = false; duration = 0;
-        }
+        title = ""; artist = ""; album = ""; artwork = nil; isPlaying = false; duration = 0
         lastTrackKey = ""
     }
 
