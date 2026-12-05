@@ -135,6 +135,7 @@ struct PrefsView: View {
                 chips($s.level, [("desktop", "On the desktop", "menubar.dock.rectangle"), ("float", "Above windows", "macwindow.on.rectangle")])
                 chips($s.size, [("s", "Small", "circle.circle"), ("m", "Medium", "circle.circle.fill"), ("l", "Large", "record.circle")])
                 Toggle("Show song title and controls", isOn: $s.showInfo)
+                Toggle("Show synced lyrics under the record", isOn: $s.lyrics)
             }
             section("Position") {
                 HStack(alignment: .top, spacing: 18) {
@@ -163,6 +164,8 @@ struct PrefsView: View {
             }
             section("App") {
                 Toggle("Open Zestspin when I log in", isOn: $s.launchAtLogin)
+                Toggle("Show Zestspin in the menu bar", isOn: $s.menuBar)
+                Text("Right-click the turntable, or click its little logo, for every option.").font(.callout).foregroundStyle(.secondary)
                 Toggle("Check for updates automatically", isOn: $s.autoUpdate)
             }
         }

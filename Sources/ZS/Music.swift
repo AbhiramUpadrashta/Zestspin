@@ -35,6 +35,7 @@ final class MusicModel: ObservableObject {
     @Published var repeatMode = 0              // 0 off, 1 one, 2 all
     @Published var bundleID = ""
     @Published var recentlyActive = false
+    @Published var lyrics: [(Double, String)] = []
 
     private var elapsedAt: Double = 0
     private var timestamp = Date()
@@ -108,6 +109,7 @@ final class MusicModel: ObservableObject {
 
         if key != lastTrackKey {
             lastTrackKey = key
+            refreshLyrics()
         }
         markActive()
     }
@@ -348,5 +350,52 @@ extension MusicModel {
                 DispatchQueue.global().asyncAfter(deadline: .now() + 2.5) { _ = NSAppleScript(source: "tell application \"\(name)\" to play")?.executeAndReturnError(nil) }
             }
         } else { play() }
+    }
+}
+
+// MARK: - Lyrics (lrclib.net, only while lyrics are switched on) and record scrubbing
+
+extension MusicModel {
+    func currentLyric(at date: Date = Date()) -> String? {
+        guard !lyrics.isEmpty else { return nil }
+        let t = elapsed(at: date) + 0.25
+        return lyrics.last(where: { $0.0 <= t })?.1
+    }
+
+    func refreshLyrics() {
+        lyrics = []
+        guard UserDefaults.standard.bool(forKey: "lyrics"), hasMedia else { return }
+        var c = URLComponents(string: "https://lrclib.net/api/search")!
+        c.queryItems = [.init(name: "track_name", value: title), .init(name: "artist_name", value: artist)]
+        guard let url = c.url else { return }
+        let key = title + "|" + artist, dur = duration
+        Task {
+            guard let r = try? await URLSession.shared.data(from: url),
+                  let arr = try? JSONSerialization.jsonObject(with: r.0) as? [[String: Any]] else { return }
+            let synced = arr.filter { ($0["syncedLyrics"] as? String)?.isEmpty == false }
+            let best = synced.min { abs(($0["duration"] as? Double ?? 0) - dur) < abs(($1["duration"] as? Double ?? 0) - dur) }
+            guard let text = best?["syncedLyrics"] as? String else { return }
+            let parsed = MusicModel.parseLRC(text)
+            if self.title + "|" + self.artist == key { self.lyrics = parsed }
+        }
+    }
+
+    nonisolated static func parseLRC(_ s: String) -> [(Double, String)] {
+        var out: [(Double, String)] = []
+        for line in s.split(separator: "\n") {
+            guard line.hasPrefix("["), let close = line.firstIndex(of: "]") else { continue }
+            let stamp = line[line.index(after: line.startIndex)..<close].split(separator: ":")
+            guard stamp.count == 2, let m = Double(stamp[0]), let sec = Double(stamp[1]) else { continue }
+            let text = line[line.index(after: close)...].trimmingCharacters(in: .whitespaces)
+            out.append((m * 60 + sec, text.isEmpty ? "♪" : text))
+        }
+        return out
+    }
+
+    /// Where a spin of the record lands: a full turn forward reaches the end of the song,
+    /// a full turn backward reaches its start; part of a turn moves part of the way.
+    func scrubTarget(base: Double, deg: Double) -> Double {
+        guard duration > 0 else { return base }
+        return deg >= 0 ? base + (duration - base) * min(1, deg / 360) : base * max(0, 1 + deg / 360)
     }
 }

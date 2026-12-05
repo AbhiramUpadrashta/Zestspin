@@ -1,7 +1,7 @@
 //
 //  Turntable.swift — Zestspin
-//  The vintage turntable: spinning record (album art label or picture disc), a tonearm you drop on the
-//  record to play and lift to pause, album-coloured light, and a wood / black / pearl / glass deck.
+//  The vintage turntable: a record you click to play/pause and turn to move through the song, a tonearm that
+//  follows the song, album-coloured light, and a wood / black / pearl / glass deck.
 //  Copyright © 2026 Abhiram Upadrashta (Mr Zestaro & Co). MIT License.
 //
 
@@ -13,6 +13,10 @@ import AppKit
 final class Spin: ObservableObject {
     static let shared = Spin()
     @Published var angle: Double = 0
+    @Published var scrub: Double = 0          // degrees the listener has turned the record by hand
+    @Published var scrubbing = false
+    var scrubBase: Double = 0                  // song position when the hand went down
+    func endScrub() { angle = (angle + scrub).truncatingRemainder(dividingBy: 360); scrub = 0; scrubbing = false }
     private var velocity: Double = 0
     private var last = Date()
     private var timer: Timer?
@@ -26,7 +30,7 @@ final class Spin: ObservableObject {
 
     private func step() {
         let now = Date(); let dt = min(0.05, now.timeIntervalSince(last)); last = now
-        let target = MusicModel.shared.isPlaying ? Double(Settings.shared.rpm) * 6 : 0
+        let target = MusicModel.shared.isPlaying && !scrubbing ? Double(Settings.shared.rpm) * 6 : 0
         velocity += (target - velocity) * min(1, dt * (target > velocity ? 1.8 : 1.3))
         if target == 0 && velocity < 0.4 { velocity = 0; return }
         angle = (angle + velocity * dt).truncatingRemainder(dividingBy: 360)
@@ -39,7 +43,7 @@ struct DeckStyle {
         switch s {
         case "midnight": return DeckStyle(top: Color(white: 0.11), bottom: Color(white: 0.03), trim: Color(white: 0.28), text: .white, sub: .white.opacity(0.6), isGlass: false, isWood: false)
         case "pearl": return DeckStyle(top: Color(red: 0.98, green: 0.97, blue: 0.93), bottom: Color(red: 0.87, green: 0.84, blue: 0.77), trim: Color(red: 0.75, green: 0.7, blue: 0.6), text: Zest.ink, sub: Zest.ink.opacity(0.6), isGlass: false, isWood: false)
-        case "glass": return DeckStyle(top: .white.opacity(0.28), bottom: .white.opacity(0.08), trim: .white.opacity(0.7), text: .white, sub: .white.opacity(0.75), isGlass: true, isWood: false)
+        case "glass": return DeckStyle(top: .white.opacity(0.07), bottom: .white.opacity(0.02), trim: .white.opacity(0.28), text: .white, sub: .white.opacity(0.68), isGlass: true, isWood: false)
         default: return DeckStyle(top: Color(red: 0.47, green: 0.28, blue: 0.15), bottom: Color(red: 0.22, green: 0.12, blue: 0.06), trim: Color(red: 0.86, green: 0.7, blue: 0.4), text: Color(red: 1, green: 0.95, blue: 0.86), sub: Color(red: 1, green: 0.9, blue: 0.75).opacity(0.7), isGlass: false, isWood: true)
         }
     }
@@ -51,6 +55,8 @@ struct TurntableView: View {
     @ObservedObject var s = Settings.shared
     @State private var dragAngle: Double?
     @State private var hover = false
+    @State private var lastA: Double?
+    @State private var swapping = false
 
     var body: some View {
         let W = s.width
@@ -60,7 +66,8 @@ struct TurntableView: View {
         let P = CGPoint(x: c.x + R * 1.13, y: c.y - R * 0.86)
         let L = R * 1.62
         let info: CGFloat = s.showInfo ? W * 0.2 : W * 0.06
-        let H = c.y + R + W * 0.05 + info
+        let lyr: CGFloat = s.lyrics ? W * 0.09 : 0
+        let H = c.y + R + W * 0.05 + info + lyr
         let tint = s.matchAlbum ? music.artworkColor : Zest.lime
 
         ZStack(alignment: .topLeading) {
@@ -68,26 +75,46 @@ struct TurntableView: View {
             // platter + glow
             Circle().fill(RadialGradient(colors: [tint.opacity(music.isPlaying ? 0.55 : 0.12), .clear], center: .center, startRadius: R * 0.6, endRadius: R * 1.35))
                 .frame(width: R * 2.7, height: R * 2.7).position(c).blur(radius: 6).animation(.easeInOut(duration: 1.2), value: music.isPlaying)
+                .allowsHitTesting(false)
             Circle().fill(LinearGradient(colors: [Color(white: 0.32), Color(white: 0.08)], startPoint: .top, endPoint: .bottom))
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
                 .frame(width: D * 1.05, height: D * 1.05).position(c)
                 .shadow(color: .black.opacity(0.5), radius: 8, y: 4)
-            SpinningDisc(d: D, vinyl: s.vinyl, art: music.artwork, tint: tint, title: music.title).position(c)
+                .allowsHitTesting(false)
+            // the record: click to play / pause, turn it to move through the song
+            ZStack { SpinningDisc(d: D, vinyl: s.vinyl, art: music.artwork, tint: tint, title: music.title) }
+                .frame(width: D, height: D)
+                .animation(.spring(response: 0.85, dampingFraction: 0.82), value: music.title)
+                .contentShape(Circle())
+                .gesture(discGesture(c))
+                .help("Click to play or pause · turn the record to move forward or back")
+                .position(c)
             // static light reflection on the record
             Circle().fill(AngularGradient(colors: [.clear, .white.opacity(0.16), .clear, .clear, .white.opacity(0.1), .clear], center: .center))
                 .frame(width: D, height: D).position(c).blendMode(.screen).allowsHitTesting(false)
-            // 33 / 45 badge
-            Text("\(s.rpm)").font(.system(size: W * 0.032, weight: .heavy, design: .rounded)).foregroundStyle(st.sub)
-                .padding(.horizontal, W * 0.018).padding(.vertical, W * 0.006)
-                .background(Capsule().stroke(st.sub.opacity(0.6), lineWidth: 1))
-                .position(x: W * 0.09, y: W * 0.07)
-                .onTapGesture { withAnimation { s.rpm = s.rpm == 33 ? 45 : 33 } }
-            tonearm(P: P, L: L, c: c, R: R, W: W, st: st, tint: tint)
+            ScrubBadge(W: W).position(c).allowsHitTesting(false)
+            // little logo → Preferences
+            if !preview {
+                Button { AppDelegate.shared?.showPrefs(tab: 0) } label: {
+                    Image(nsImage: NSApp.applicationIconImage).resizable().interpolation(.high)
+                        .frame(width: W * 0.075, height: W * 0.075)
+                        .opacity(hover ? 1 : 0.7).scaleEffect(hover ? 1.06 : 1)
+                }
+                .buttonStyle(.plain).help("Zestspin Preferences")
+                .position(x: W * 0.08, y: W * 0.075)
+            }
+            tonearm(P: P, L: L, c: c, R: R, W: W, st: st, tint: tint).allowsHitTesting(false)
             if s.showInfo { infoStrip(st, W: W, y: c.y + R + W * 0.05, tint: tint) }
+            if s.lyrics { LyricLine(W: W, st: st).position(x: W / 2, y: c.y + R + W * 0.05 + info - W * 0.03 + lyr / 2) }
         }
         .frame(width: W, height: H)
         .coordinateSpace(name: "deck")
-        .onHover { hover = $0 }
+        .onHover { h in withAnimation(.easeOut(duration: 0.2)) { hover = h } }
+        .onChange(of: music.title) { _, _ in
+            swapping = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { swapping = false }
+        }
+        .contextMenu { if !preview { menu } }
         .preferredColorScheme(st.text == Zest.ink ? .light : .dark)
     }
 
@@ -96,19 +123,19 @@ struct TurntableView: View {
     @ViewBuilder private func plinth(_ st: DeckStyle, tint: Color, W: CGFloat, H: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: W * 0.07, style: .continuous)
         ZStack {
-            if st.isGlass { shape.fill(.ultraThinMaterial) }
+            if st.isGlass { BlurBehind(radius: W * 0.07) }
             shape.fill(LinearGradient(colors: [st.top, st.bottom], startPoint: .top, endPoint: .bottom))
             if st.isWood { WoodGrain().clipShape(shape) }
             if s.matchAlbum { shape.fill(LinearGradient(colors: [tint.opacity(0.28), .clear, tint.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)).blendMode(.overlay) }
-            if s.grain { Grain().clipShape(shape).opacity(0.5) }
+            if s.grain && !st.isGlass { Grain().clipShape(shape).opacity(0.5) }
             shape.strokeBorder(LinearGradient(colors: [st.trim.opacity(0.9), st.trim.opacity(0.25)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
             shape.inset(by: 5).strokeBorder(.white.opacity(st.isGlass ? 0.35 : 0.06), lineWidth: 1)
         }
         .frame(width: W, height: H)
         .contentShape(shape)
         .gesture(DragGesture(minimumDistance: 1).onChanged { _ in if !preview { WidgetController.shared?.drag(false) } }.onEnded { _ in if !preview { WidgetController.shared?.drag(true) } })
-        .shadow(color: .black.opacity(0.45), radius: 18, y: 10)
-        .shadow(color: tint.opacity(music.isPlaying ? 0.35 : 0), radius: 30)
+        .shadow(color: .black.opacity(st.isGlass ? 0 : 0.45), radius: 18, y: 10)
+        .shadow(color: tint.opacity(music.isPlaying && !st.isGlass ? 0.35 : 0), radius: 30)
     }
 
     // MARK: tonearm
@@ -131,7 +158,7 @@ struct TurntableView: View {
         TimelineView(.periodic(from: .now, by: 1)) { tl in
             let prog = music.duration > 0 ? music.elapsed(at: tl.date) / music.duration : 0
             let playAngle = outer + (inner - outer) * min(1, max(0, prog))
-            let target = dragAngle ?? (music.isPlaying ? playAngle : -4)
+            let target = dragAngle ?? (music.isPlaying && !swapping ? playAngle : -4)
             ZStack(alignment: .topLeading) {
                 // base
                 Circle().fill(RadialGradient(colors: [Color(white: 0.85), Color(white: 0.35)], center: .topLeading, startRadius: 1, endRadius: R * 0.3))
@@ -143,23 +170,59 @@ struct TurntableView: View {
                     .position(x: P.x, y: P.y + (L + R * 0.12) / 2)
                     .shadow(color: .black.opacity(dragAngle == nil ? 0.45 : 0.6), radius: dragAngle == nil ? 4 : 9, x: 3, y: dragAngle == nil ? 4 : 10)
                     .animation(.spring(response: 0.7, dampingFraction: 0.72), value: target)
-                    .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .named("deck"))
-                        .onChanged { v in
-                            let a = atan2(-(v.location.x - P.x), v.location.y - P.y) * 180 / .pi
-                            dragAngle = min(inner + 4, max(-6, a))
-                        }
-                        .onEnded { _ in
-                            let a = dragAngle ?? 0
-                            dragAngle = nil
-                            if a > outer * 0.55 { if !music.isPlaying { music.playOrStart() } }
-                            else if music.isPlaying { music.togglePlay() }
-                        })
-                    .onTapGesture { music.isPlaying ? music.togglePlay() : music.playOrStart() }
-                    .help(music.isPlaying ? "Lift the arm to pause" : "Drop the arm on the record to play")
                 Circle().fill(Color(white: 0.2)).frame(width: R * 0.1, height: R * 0.1).position(P)
             }
         }
+    }
+
+    // MARK: record gesture
+
+    private func discGesture(_ c: CGPoint) -> some Gesture {
+        func ang(_ p: CGPoint) -> Double { atan2(p.y - c.y, p.x - c.x) * 180 / .pi }
+        return DragGesture(minimumDistance: 0, coordinateSpace: .named("deck"))
+            .onChanged { v in
+                let sp = Spin.shared
+                if !sp.scrubbing {
+                    guard hypot(v.translation.width, v.translation.height) > 5 else { return }
+                    sp.scrubBase = music.elapsed(); sp.scrubbing = true; lastA = ang(v.startLocation)
+                }
+                let a = ang(v.location)
+                var d = a - (lastA ?? a)
+                if d > 180 { d -= 360 } else if d < -180 { d += 360 }
+                lastA = a
+                sp.scrub = max(-380, min(380, sp.scrub + d))
+            }
+            .onEnded { _ in
+                let sp = Spin.shared
+                lastA = nil
+                guard sp.scrubbing else {             // a click on the record
+                    music.isPlaying ? music.togglePlay() : music.playOrStart(); return
+                }
+                let deg = sp.scrub, base = sp.scrubBase
+                withAnimation(.spring(response: 0.5)) { sp.endScrub() }
+                guard music.hasMedia else { return }
+                if deg >= 345 { music.next() }                       // a full turn forward: song finished
+                else if deg <= -345 { music.seek(to: 0) }            // a full turn back: from the beginning
+                else if abs(deg) > 6 { music.seek(to: music.scrubTarget(base: base, deg: deg)) }
+            }
+    }
+
+    @ViewBuilder private var menu: some View {
+        Button(music.isPlaying ? "Pause" : "Play") { music.isPlaying ? music.togglePlay() : music.playOrStart() }
+        Button("Next Track") { music.next() }
+        Button("Previous Track") { music.previous() }
+        Divider()
+        Button("Open Record Crate…") { CrateWindow.show() }
+        Button(s.lyrics ? "Hide Lyrics" : "Show Lyrics") { s.lyrics.toggle() }
+        Button(s.locked ? "Unlock Position" : "Lock Position") { s.locked.toggle() }
+        Button(s.level == "float" ? "Put on Desktop" : "Float Above Windows") { s.level = s.level == "float" ? "desktop" : "float" }
+        Divider()
+        Button("Preferences…") { AppDelegate.shared?.showPrefs(tab: 0) }
+        Button("Check for Updates…") { Updater.shared.check(userInitiated: true) }
+        Button("About Zestspin") { AppDelegate.shared?.showPrefs(tab: 3) }
+        Divider()
+        Button("Hide Turntable") { WidgetController.shared?.hide() }
+        Button("Quit Zestspin") { NSApp.terminate(nil) }
     }
 
     // MARK: info
@@ -229,8 +292,12 @@ struct SpinningDisc: View {
         Disc(d: d, vinyl: vinyl, art: art, tint: tint)
             .drawingGroup()
             .rotationEffect(.degrees(spin.angle))
+            .rotationEffect(.degrees(spin.scrub))
             .frame(width: d, height: d)
             .id(title + vinyl)
+            .transition(.asymmetric(
+                insertion: .offset(x: -d * 0.95, y: d * 0.08).combined(with: .opacity).combined(with: .scale(scale: 0.92)),
+                removal: .offset(x: d * 0.95, y: -d * 0.06).combined(with: .opacity)))
     }
 }
 
@@ -319,5 +386,70 @@ struct Grain: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// Shows where the song will land while you turn the record by hand.
+struct ScrubBadge: View {
+    let W: CGFloat
+    @ObservedObject var spin = Spin.shared
+    @ObservedObject var music = MusicModel.shared
+    var body: some View {
+        if spin.scrubbing && music.hasMedia {
+            let deg = spin.scrub
+            let label = deg >= 345 ? "Next song ⏭" : deg <= -345 ? "⏮ From the start" : Self.time(music.scrubTarget(base: spin.scrubBase, deg: deg))
+            Text(label)
+                .font(.system(size: W * 0.045, weight: .bold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(.white)
+                .padding(.horizontal, W * 0.03).padding(.vertical, W * 0.012)
+                .background(Capsule().fill(.black.opacity(0.65)))
+                .overlay(Capsule().strokeBorder(.white.opacity(0.25)))
+                .transition(.scale.combined(with: .opacity))
+        }
+    }
+    static func time(_ t: Double) -> String { let s = Int(max(0, t)); return String(format: "%d:%02d", s / 60, s % 60) }
+}
+
+/// The current line of synced lyrics, rolling up as the song plays.
+struct LyricLine: View {
+    let W: CGFloat, st: DeckStyle
+    @ObservedObject var music = MusicModel.shared
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.3)) { tl in
+            let line = music.currentLyric(at: tl.date) ?? (music.hasMedia ? (music.lyrics.isEmpty ? "♪  no synced lyrics for this song" : "♪") : "♪")
+            ZStack {
+                Text(line)
+                    .font(.system(size: W * 0.042, weight: .semibold, design: .rounded))
+                    .foregroundStyle(st.text.opacity(line.hasPrefix("♪") ? 0.55 : 0.95))
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                    .id(line)
+                    .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .move(edge: .top).combined(with: .opacity)))
+            }
+            .frame(width: W * 0.86, height: W * 0.075)
+            .clipped()
+            .animation(.easeOut(duration: 0.35), value: line)
+        }
+    }
+}
+
+/// Real see-through blur of whatever is behind the widget (wallpaper, other widgets), like macOS widgets.
+struct BlurBehind: NSViewRepresentable {
+    var radius: CGFloat
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let v = NSVisualEffectView()
+        v.material = .hudWindow; v.blendingMode = .behindWindow; v.state = .active
+        v.appearance = NSAppearance(named: .vibrantDark)
+        v.maskImage = Self.mask(radius)
+        return v
+    }
+    func updateNSView(_ v: NSVisualEffectView, context: Context) { v.maskImage = Self.mask(radius) }
+    static func mask(_ r: CGFloat) -> NSImage {
+        let side = r * 2 + 2
+        let img = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            NSColor.black.setFill(); NSBezierPath(roundedRect: rect, xRadius: r, yRadius: r).fill(); return true
+        }
+        img.capInsets = NSEdgeInsets(top: r, left: r, bottom: r, right: r)
+        img.resizingMode = .stretch
+        return img
     }
 }

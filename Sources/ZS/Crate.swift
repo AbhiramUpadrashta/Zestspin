@@ -204,7 +204,7 @@ struct CrateView: View {
                     ForEach(items) { a in
                         Sleeve(a: a, art: c.art[a.id]) {
                             c.play(a)
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { CrateWindow.close() }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { CrateWindow.close() }
                         }
                         .contextMenu { if a.kind == "spotify" { Button("Remove from crate") { c.remove(a) } } }
                     }
@@ -232,14 +232,20 @@ struct CrateView: View {
 struct Sleeve: View {
     let a: CrateAlbum, art: NSImage?, action: () -> Void
     @State private var hover = false
+    @State private var picked = false
     var body: some View {
-        Button(action: action) {
+        Button {
+            withAnimation(.easeIn(duration: 0.7)) { picked = true }
+            action()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { picked = false }
+        } label: {
             VStack(alignment: .leading, spacing: 8) {
                 ZStack(alignment: .leading) {
                     Disc(d: 138, vinyl: "black", art: art, tint: Zest.lime)
                         .frame(width: 138, height: 138)
-                        .rotationEffect(.degrees(hover ? 40 : 0))
-                        .offset(x: hover ? 34 : 6)
+                        .rotationEffect(.degrees(picked ? 400 : hover ? 40 : 0))
+                        .offset(x: picked ? 150 : hover ? 34 : 6, y: picked ? -30 : 0)
+                        .opacity(picked ? 0 : 1)
                         .shadow(color: .black.opacity(0.4), radius: 6, x: 2)
                     cover
                         .frame(width: 140, height: 140)

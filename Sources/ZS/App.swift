@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         MusicModel.shared.start()
         Spin.shared.start()
         WidgetController.shared = WidgetController()
-        buildStatusItem()
+        updateStatusItem()
         Updater.shared.verifyPendingUpdate()
         Updater.shared.checkInBackgroundIfDue()
         if !UserDefaults.standard.bool(forKey: "welcomed") {
@@ -37,10 +37,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        WidgetController.shared?.show(); return true
+        WidgetController.shared?.show(); showPrefs(tab: 0); return true
     }
 
     // MARK: menu bar
+
+    func updateStatusItem() {
+        if Settings.shared.menuBar { if status == nil { buildStatusItem() } }
+        else if let s = status { NSStatusBar.system.removeStatusItem(s); status = nil }
+    }
 
     private func buildStatusItem() {
         let s = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -58,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let info = NSMenuItem(title: "\(music.title) — \(music.artist)", action: nil, keyEquivalent: ""); info.isEnabled = false
             m.addItem(info)
         }
-        add(music.isPlaying ? "Pause (lift the arm)" : "Play (drop the arm)") { music.isPlaying ? music.togglePlay() : music.playOrStart() }
+        add(music.isPlaying ? "Pause" : "Play") { music.isPlaying ? music.togglePlay() : music.playOrStart() }
         add("Next Track") { music.next() }
         add("Previous Track") { music.previous() }
         m.addItem(.separator())
